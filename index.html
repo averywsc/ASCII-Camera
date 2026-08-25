@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASCII Camera</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#050705;
+    --term-green:#3EF57C;
+    --term-amber:#F5B93E;
+    --term-white:#E7ECE7;
+    --panel:#0B0F0B;
+    --line:#1C271C;
+    --dim:#5C6B5C;
+    --danger:#E5484D;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:var(--bg);
+    color:var(--term-green);
+    font-family:'VT323', monospace;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:24px 14px 50px;
+  }
+
+  .wrap{
+    width:100%;
+    max-width:900px;
+  }
+
+  .titlebar{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:10px 14px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-bottom:none;
+    border-radius:8px 8px 0 0;
+  }
+  .dot{ width:10px; height:10px; border-radius:50%; }
+  .dot.r{ background:#E5484D; }
+  .dot.y{ background:#F5A524; }
+  .dot.g{ background:#3FB68B; }
+  .titlebar-label{
+    margin-left:8px;
+    font-size:16px;
+    color:var(--dim);
+    letter-spacing:0.04em;
+  }
+
+  .screen{
+    position:relative;
+    background:#000;
+    border:1px solid var(--line);
+    border-radius:0 0 8px 8px;
+    overflow:hidden;
+    aspect-ratio:4/3;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  canvas#output{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    display:block;
+    z-index:0;
+  }
+  .scanlines{
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    z-index:1;
+    background-image:repeating-linear-gradient(
+      0deg,
+      rgba(0,0,0,0.15),
+      rgba(0,0,0,0.15) 1px,
+      transparent 1px,
+      transparent 2px
+    );
+    mix-blend-mode:multiply;
+  }
+  .vignette{
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    z-index:1;
+    box-shadow: inset 0 0 100px rgba(0,0,0,0.65);
+  }
+
+  .placeholder{
+    position:relative;
+    z-index:2;
+    color:var(--dim);
+    font-size:18px;
+    text-align:center;
+    padding:20px;
+    max-width:320px;
+    line-height:1.7;
+  }
+  .placeholder .start-btn{
+    margin-top:14px;
+    font-family:'VT323', monospace;
+    font-size:18px;
+    font-weight:600;
+    background:transparent;
+    border:1px solid var(--term-green);
+    color:var(--term-green);
+    padding:10px 18px;
+    border-radius:6px;
+    cursor:pointer;
+  }
+  .placeholder .start-btn:hover{ background:rgba(62,245,124,0.1); }
+
+  .error-msg{
+    color:var(--danger);
+    font-size:17px;
+    text-align:center;
+    padding:20px;
+    max-width:340px;
+    line-height:1.6;
+  }
+
+  .controls{
+    margin-top:18px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:18px 20px;
+    display:grid;
+    gap:16px;
+  }
+
+  .ctrl-row{
+    display:grid;
+    grid-template-columns:120px 1fr auto;
+    align-items:center;
+    gap:14px;
+  }
+  .ctrl-label{
+    font-size:16px;
+    color:var(--dim);
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+  }
+  .ctrl-val{
+    font-size:16px;
+    color:var(--term-green);
+    min-width:40px;
+    text-align:right;
+  }
+  input[type=range]{
+    -webkit-appearance:none;
+    width:100%;
+    height:4px;
+    background:var(--line);
+    border-radius:2px;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:14px;height:14px;
+    background:var(--term-green);
+    border-radius:50%;
+    cursor:pointer;
+    margin-top:-5px;
+  }
+
+  .btn-group{
+    display:flex;
+    gap:6px;
+    flex-wrap:wrap;
+  }
+  .btn-group button{
+    font-family:'VT323', monospace;
+    font-size:16px;
+    padding:7px 12px;
+    border-radius:5px;
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--dim);
+    cursor:pointer;
+  }
+  .btn-group button.active{
+    border-color:var(--term-green);
+    color:var(--term-green);
+    background:rgba(62,245,124,0.08);
+  }
+
+  .action-row{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .action-btn{
+    font-family:'VT323', monospace;
+    font-size:17px;
+    font-weight:600;
+    padding:10px 16px;
+    border-radius:6px;
+    cursor:pointer;
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--term-white);
+  }
+  .action-btn:hover{ border-color:var(--term-green); color:var(--term-green); }
+  .action-btn.danger:hover{ border-color:var(--danger); color:var(--danger); }
+
+  .footer-note{
+    text-align:center;
+    margin-top:24px;
+    font-size:15px;
+    color:var(--dim);
+  }
+
+  @media (max-width:560px){
+    .ctrl-row{ grid-template-columns:90px 1fr auto; }
+  }
+
+  @media (prefers-reduced-motion: reduce){ *{ transition:none !important; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="titlebar">
+    <span class="dot r"></span>
+    <span class="dot y"></span>
+    <span class="dot g"></span>
+    <span class="titlebar-label">ascii_cam.exe</span>
+  </div>
+
+  <div class="screen" id="screen">
+    <canvas id="output"></canvas>
+    <div class="scanlines"></div>
+    <div class="vignette"></div>
+    <div class="placeholder" id="placeholder">
+      Live camera feed, converted to text characters in real time.<br>
+      Nothing is uploaded, it all runs in your browser.
+      <div>
+        <button class="start-btn" id="startBtn">Start camera</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+
+    <div class="ctrl-row">
+      <div class="ctrl-label">Resolution</div>
+      <input type="range" id="resSlider" min="30" max="140" value="80">
+      <div class="ctrl-val" id="resVal">80</div>
+    </div>
+
+    <div class="ctrl-row">
+      <div class="ctrl-label">Character set</div>
+      <div class="btn-group" id="charsetGroup">
+        <button data-set="standard" class="active">Standard</button>
+        <button data-set="blocks">Blocks</button>
+        <button data-set="binary">Binary</button>
+        <button data-set="matrix">Matrix</button>
+      </div>
+      <div></div>
+    </div>
+
+    <div class="ctrl-row">
+      <div class="ctrl-label">Color</div>
+      <div class="btn-group" id="colorGroup">
+        <button data-mode="green" class="active">Green</button>
+        <button data-mode="amber">Amber</button>
+        <button data-mode="white">White</button>
+        <button data-mode="source">Full color</button>
+      </div>
+      <div></div>
+    </div>
+
+    <div class="ctrl-row">
+      <div class="ctrl-label">Options</div>
+      <div class="btn-group">
+        <button id="invertBtn">Invert</button>
+        <button id="mirrorBtn" class="active">Mirror</button>
+      </div>
+      <div></div>
+    </div>
+
+    <div class="action-row">
+      <button class="action-btn" id="toggleCamBtn">Start camera</button>
+      <button class="action-btn" id="snapBtn" disabled>Save PNG</button>
+      <button class="action-btn" id="snapTxtBtn" disabled>Save as .txt</button>
+    </div>
+
+  </div>
+
+  <div class="footer-note">Made by Avery Beuth</div>
+</div>
+
+<script>
+  const CHARSETS = {
+    standard: ' .:-=+*#%@',
+    blocks:   ' ░░▒▒▓▓██',
+    binary:   ' 01',
+    matrix:   ' ｦｧｨｩｪｫｬｭｮｯｰﾝﾞﾟ',
+  };
+
+  const screenEl = document.getElementById('screen');
+  const placeholder = document.getElementById('placeholder');
+  const startBtn = document.getElementById('startBtn');
+  const toggleCamBtn = document.getElementById('toggleCamBtn');
+  const snapBtn = document.getElementById('snapBtn');
+  const snapTxtBtn = document.getElementById('snapTxtBtn');
+  const outputCanvas = document.getElementById('output');
+  const ctx = outputCanvas.getContext('2d');
+  const resSlider = document.getElementById('resSlider');
+  const resVal = document.getElementById('resVal');
+  const charsetGroup = document.getElementById('charsetGroup');
+  const colorGroup = document.getElementById('colorGroup');
+  const invertBtn = document.getElementById('invertBtn');
+  const mirrorBtn = document.getElementById('mirrorBtn');
+
+  let video = null;
+  let stream = null;
+  let running = false;
+  let rafId = null;
+  let charset = CHARSETS.standard;
+  let colorMode = 'green';
+  let inverted = false;
+  let mirrored = true;
+  let cols = 80;
+  let lastAsciiText = '';
+
+  const sampleCanvas = document.createElement('canvas');
+  const sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently:true });
+
+  resSlider.addEventListener('input', ()=>{
+    cols = parseInt(resSlider.value, 10);
+    resVal.textContent = cols;
+  });
+
+  charsetGroup.querySelectorAll('button').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      charsetGroup.querySelectorAll('button').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      charset = CHARSETS[btn.dataset.set];
+    });
+  });
+
+  colorGroup.querySelectorAll('button').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      colorGroup.querySelectorAll('button').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      colorMode = btn.dataset.mode;
+    });
+  });
+
+  invertBtn.addEventListener('click', ()=>{
+    inverted = !inverted;
+    invertBtn.classList.toggle('active', inverted);
+  });
+  mirrorBtn.addEventListener('click', ()=>{
+    mirrored = !mirrored;
+    mirrorBtn.classList.toggle('active', mirrored);
+  });
+
+  async function startCamera(){
+    try{
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode:'user' }, audio:false });
+    }catch(e){
+      placeholder.innerHTML = `<div class="error-msg">Could not access the camera.<br>${e.name === 'NotAllowedError' ? 'Camera permission was denied. Allow camera access in your browser settings and reload.' : 'Check that a camera is connected and not in use by another app.'}</div>`;
+      return;
+    }
+    video = document.createElement('video');
+    video.srcObject = stream;
+    video.playsInline = true;
+    await video.play();
+
+    placeholder.style.display = 'none';
+    running = true;
+    startBtn.style.display = 'none';
+    toggleCamBtn.textContent = 'Stop camera';
+    snapBtn.disabled = false;
+    snapTxtBtn.disabled = false;
+
+    tick();
+  }
+
+  function stopCamera(){
+    running = false;
+    if(rafId) cancelAnimationFrame(rafId);
+    if(stream){ stream.getTracks().forEach(t=>t.stop()); }
+    ctx.clearRect(0,0,outputCanvas.width, outputCanvas.height);
+    placeholder.style.display = 'flex';
+    placeholder.innerHTML = `
+      Live camera feed, converted to text characters in real time.<br>
+      Nothing is uploaded, it all runs in your browser.
+      <div><button class="start-btn" id="startBtn2">Start camera</button></div>
+    `;
+    document.getElementById('startBtn2').addEventListener('click', startCamera);
+    toggleCamBtn.textContent = 'Start camera';
+    snapBtn.disabled = true;
+    snapTxtBtn.disabled = true;
+  }
+
+  toggleCamBtn.addEventListener('click', ()=>{
+    if(running) stopCamera();
+    else startCamera();
+  });
+  startBtn.addEventListener('click', startCamera);
+
+  function colorForMode(r,g,b){
+    if(colorMode === 'green') return 'rgb(62,245,124)';
+    if(colorMode === 'amber') return 'rgb(245,185,62)';
+    if(colorMode === 'white') return 'rgb(231,236,231)';
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function tick(){
+    if(!running) return;
+
+    const vw = video.videoWidth || 640;
+    const vh = video.videoHeight || 480;
+    const rows = Math.round(cols * (vh/vw) * 0.55);
+
+    sampleCanvas.width = cols;
+    sampleCanvas.height = rows;
+    sampleCtx.save();
+    if(mirrored){
+      sampleCtx.translate(cols, 0);
+      sampleCtx.scale(-1,1);
+    }
+    sampleCtx.drawImage(video, 0, 0, cols, rows);
+    sampleCtx.restore();
+
+    const frame = sampleCtx.getImageData(0,0,cols,rows).data;
+
+    const dispW = screenEl.clientWidth;
+    const dispH = screenEl.clientHeight;
+    outputCanvas.width = dispW;
+    outputCanvas.height = dispH;
+
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0,0,dispW,dispH);
+
+    const cellW = dispW / cols;
+    const cellH = dispH / rows;
+    const fontSize = Math.max(cellH, cellW) * 1.15;
+    ctx.font = `${fontSize}px 'VT323', monospace`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+
+    let textOut = '';
+
+    for(let y=0; y<rows; y++){
+      let rowText = '';
+      for(let x=0; x<cols; x++){
+        const idx = (y*cols + x) * 4;
+        const r = frame[idx], g = frame[idx+1], b = frame[idx+2];
+        let brightness = (r*0.299 + g*0.587 + b*0.114) / 255;
+        if(inverted) brightness = 1 - brightness;
+        const charIdx = Math.min(charset.length-1, Math.floor(brightness * charset.length));
+        const ch = charset[charIdx];
+        rowText += ch === ' ' ? ' ' : ch;
+
+        if(ch !== ' '){
+          ctx.fillStyle = colorForMode(r,g,b);
+          ctx.fillText(ch, x*cellW + cellW/2, y*cellH + cellH/2);
+        }
+      }
+      textOut += rowText + '\n';
+    }
+    lastAsciiText = textOut;
+
+    rafId = requestAnimationFrame(tick);
+  }
+
+  snapBtn.addEventListener('click', ()=>{
+    const link = document.createElement('a');
+    link.download = 'ascii-camera-' + Date.now() + '.png';
+    link.href = outputCanvas.toDataURL('image/png');
+    link.click();
+  });
+
+  snapTxtBtn.addEventListener('click', ()=>{
+    const blob = new Blob([lastAsciiText], { type:'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = 'ascii-camera-' + Date.now() + '.txt';
+    link.href = url;
+    link.click();
+    URL.revokeObjectURL(url);
+  });
+
+  window.addEventListener('resize', ()=>{
+    if(running){
+      outputCanvas.width = screenEl.clientWidth;
+      outputCanvas.height = screenEl.clientHeight;
+    }
+  });
+</script>
+
+</body>
+</html>
